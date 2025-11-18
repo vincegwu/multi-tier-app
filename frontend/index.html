@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Multi-tier Demo</title>
+</head>
+<body>
+  <h1>Frontend — Multi-tier App</h1>
+  <button id="btnHealth">Check API Health</button>
+  <pre id="out"></pre>
+
+  <h3>Items</h3>
+  <ul id="list"></ul>
+  <input id="newItem" placeholder="item name" />
+  <button id="add">Add</button>
+
+<script>
+const apiBase = 'http://backend:3000';
+
+async function showHealth(){
+  try{
+    const r = await fetch(apiBase + '/health');
+    document.getElementById('out').textContent = JSON.stringify(await r.json(), null, 2);
+  }catch(e){ document.getElementById('out').textContent = e.toString(); }
+}
+
+async function loadItems(){
+  const r = await fetch(apiBase + '/items');
+  const items = await r.json();
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  items.forEach(it => {
+    const li = document.createElement('li');
+    li.textContent = it.name + ' (' + new Date(it.createdAt).toLocaleString() + ')';
+    list.appendChild(li);
+  });
+}
+
+async function addItem(){
+  const name = document.getElementById('newItem').value;
+  await fetch(apiBase + '/items', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({name})});  
+  document.getElementById('newItem').value='';
+  loadItems();
+}
+
+document.getElementById('btnHealth').onclick = showHealth;
+document.getElementById('add').onclick = addItem;
+window.onload = loadItems;
+</script>
+</body>
+</html>

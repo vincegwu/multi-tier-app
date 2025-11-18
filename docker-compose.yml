@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  database:
+    image: mongo:6.0
+    container_name: db
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE}
+    volumes:
+      - db_data:/data/db
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --username ${MONGO_INITDB_ROOT_USERNAME} --password ${MONGO_INITDB_ROOT_PASSWORD} --eval \"db.adminCommand('ping')\" --quiet || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    build: ./backend
+    container_name: api
+    restart: always
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PORT: ${API_PORT}
+      DB_HOST: database
+      DB_PORT: 27017
+      DB_NAME: ${MONGO_INITDB_DATABASE}
+      DB_USER: ${MONGO_INITDB_ROOT_USERNAME}
+      DB_PASS: ${MONGO_INITDB_ROOT_PASSWORD}
+    networks:
+      - backend_net
+      - frontend_net
+    ports:
+      - "${API_PORT}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:${API_PORT}/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      
+  frontend:
+    build: ./frontend
+    container_name: ui
+    restart: always
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      API_BASE_URL: http://backend:${API_PORT}
+    networks:
+      - frontend_net
+    ports:
+      - "${UI_PORT}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  backend_net:
+    driver: bridge
+  frontend_net:
+    driver: bridge
+
+volumes:
+  db_data:
